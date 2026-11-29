@@ -215,6 +215,7 @@
   .logwrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--surface)}
   .stepnum{width:26px;height:26px;border-radius:50%;background:var(--surface-2);border:1px solid var(--line-2);display:grid;place-items:center;font-weight:700;font-size:13px;color:var(--ink-2);flex:none}
   .stepnum.done{background:var(--ok-soft);border-color:transparent;color:var(--ok-ink)}
+  .sheeterr{background:var(--bad-soft);color:var(--bad-ink);border:1px solid color-mix(in srgb,var(--bad) 35%,transparent);border-radius:10px;padding:9px 11px;font-size:13px;font-weight:600}
 </style>
 
 <div id="app">
@@ -562,7 +563,9 @@ function beep(){ try{ var Ac=window.AudioContext||window.webkitAudioContext; if(
 var toastTimers=[];
 function toast(msg, opts){
   opts=opts||{};
-  var root=$('#toasts'); var el=document.createElement('div'); el.className='toast';
+  var root=$('#toasts');
+  try{ Array.prototype.slice.call(root.children).forEach(function(c){ if(c.__msg===msg) root.removeChild(c); }); }catch(e){}
+  var el=document.createElement('div'); el.className='toast'; el.__msg=msg;
   var span=document.createElement('span'); span.textContent=msg; el.appendChild(span);
   var t=setTimeout(function(){ remove(); }, opts.undo?6500:3200);
   function remove(){ clearTimeout(t); if(el.parentNode) el.parentNode.removeChild(el); }
@@ -577,6 +580,12 @@ function openModal(html){ S.modal=true; var r=$('#modalRoot'); r.innerHTML='<div
   $('#scrim').addEventListener('mousedown',function(e){ if(e.target.id==='scrim') closeModal(); });
 }
 function closeModal(){ S.modal=false; $('#modalRoot').innerHTML=''; render(); }
+function sheetError(msg, focusSel){
+  var stack=$('#modalRoot .sheet .stack'); if(!stack){ toast(msg); return; }
+  var e=$('#sheetErr'); if(!e){ e=document.createElement('div'); e.id='sheetErr'; e.className='sheeterr'; stack.insertBefore(e, stack.firstChild); }
+  e.textContent=msg;
+  if(focusSel){ var f=$(focusSel); if(f){ try{ f.focus(); }catch(x){} } }
+}
 
 /* ---------- avatar ---------- */
 function initials(name){ var p=String(name||'?').trim().split(/\s+/); return ((p[0]||'')[0]||'?').toUpperCase()+((p[1]||'')[0]||'').toUpperCase(); }
@@ -724,9 +733,9 @@ function quickShiftSheet(pid){
 }
 function saveQuickShift(pid){
   var s=timeToMin($('#q_start').value), en=timeToMin($('#q_end').value);
-  if(s==null||en==null){ toast('Enter start and end times'); return; }
+  if(s==null||en==null){ sheetError('Enter a start and end time.','#q_start'); return; }
   var checked=[]; document.querySelectorAll('[data-qd]').forEach(function(el){ if(el.checked) checked.push(+el.getAttribute('data-qd')); });
-  if(!checked.length){ toast('Pick at least one day'); return; }
+  if(!checked.length){ sheetError('Pick at least one day.'); return; }
   var ex=shiftsFor(pid); var byDay={}; ex.forEach(function(x){ byDay[x.dayOfWeek]=x; });
   checked.forEach(function(d){ var o=stamp({personId:pid, dayOfWeek:d, startMin:s, endMin:en, active:true}); if(byDay[d]) write('shifts/'+byDay[d].id, o, true); else write('shifts/'+uid(), o); });
   closeModal(); toast('Hours saved · '+checked.length+' day'+(checked.length>1?'s':''));
@@ -1275,7 +1284,7 @@ $('#themeBtn').addEventListener('click', function(){ var cur=document.documentEl
 
 /* ---------- action impls that read form fields ---------- */
 function savePerson(id){
-  var name=($('#f_name')&&$('#f_name').value||'').trim(); if(!name){ toast('Name is required'); return; }
+  var name=($('#f_name')&&$('#f_name').value||'').trim(); if(!name){ sheetError('Please enter a name.','#f_name'); return; }
   var tz=($('#f_tz')&&$('#f_tz').value||'').trim()||viewerTz();
   var o=stamp({ name:name, role:$('#f_role').value, timezone:tz, color:$('#f_color').value, email:($('#f_email').value||'').trim()||null });
   if(id){ write('people/'+id, o, true); }
@@ -1285,7 +1294,7 @@ function savePerson(id){
 function toggleActive(id){ var p=personById(id); if(!p) return; write('people/'+id, stamp({active:p.active===false}), true); closeModal(); toast(p.active===false?'Reactivated':'Removed (history kept)'); }
 function saveShift(pid, dow, sid){
   var s=timeToMin($('#f_start').value), en=timeToMin($('#f_end').value);
-  if(s==null||en==null){ toast('Enter start and end times'); return; }
+  if(s==null||en==null){ sheetError('Enter a start and end time.','#f_start'); return; }
   var o=stamp({ personId:pid, dayOfWeek:dow, startMin:s, endMin:en, active:true });
   if(sid) write('shifts/'+sid, o, true); else write('shifts/'+uid(), o);
   closeModal(); toast('Hours saved');
@@ -1299,7 +1308,7 @@ function copyWeekdays(){
   toast('Copied Monday to Tue–Fri');
 }
 function saveTask(id){
-  var title=($('#f_title').value||'').trim(); if(!title){ toast('Title is required'); return; }
+  var title=($('#f_title').value||'').trim(); if(!title){ sheetError('Please enter a title for this task.','#f_title'); return; }
   var assignee=$('#f_assignee').value||null;
   var prev=id?(S.tasks.filter(function(t){return t.id===id;})[0]||{}):{};
   var o=stamp({ title:title, detail:($('#f_detail').value||'').trim()||null, url:($('#f_url').value||'').trim()||null, assigneeId:assignee, priority:$('#f_prio').value });
