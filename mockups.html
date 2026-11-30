@@ -1,0 +1,309 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Annotator board — 5 design directions</title>
+<style>
+  :root{
+    --bg:#eef0f5; --surface:#ffffff; --ink:#15181f; --ink-2:#4a5160; --ink-3:#8089a0;
+    --line:#e4e7ef; --line-2:#d3d8e6;
+    --accent:#4f46e5; --accent-ink:#ffffff; --accent-soft:#ecebfb;
+    --good:#0a7d4d; --good-soft:#e2f5ec; --warn:#b4700a; --warn-soft:#fdf1dc;
+    --r:18px; --r-sm:12px;
+    --sans:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --display:"Segoe UI",var(--sans);
+    --sh:0 1px 2px rgba(20,24,40,.06),0 4px 16px rgba(20,24,40,.06);
+    --sh-lg:0 8px 30px rgba(20,24,40,.14);
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);line-height:1.45;-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 16px 64px}
+  header.pg{text-align:center;margin-bottom:8px}
+  header.pg h1{font-size:26px;margin:0 0 6px;letter-spacing:-.02em}
+  header.pg p{margin:0 auto;max-width:60ch;color:var(--ink-2);font-size:15px}
+  .note{max-width:70ch;margin:18px auto 6px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:14px;color:var(--ink-2);box-shadow:var(--sh)}
+  .note b{color:var(--ink)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:26px;margin-top:26px;align-items:start}
+
+  .concept{display:flex;flex-direction:column;align-items:center;gap:14px}
+  .cap{text-align:center}
+  .cap .num{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-weight:800;font-size:13px;margin-right:7px;vertical-align:middle}
+  .cap h2{display:inline;font-size:18px;letter-spacing:-.01em}
+  .cap p{margin:7px auto 0;max-width:34ch;font-size:13.5px;color:var(--ink-2)}
+  .cap .lead{margin-top:7px;font-size:12px;color:var(--ink-3)}
+  .cap .lead b{color:var(--ink-2)}
+
+  /* phone frame */
+  .phone{width:300px;height:620px;background:#0c0e14;border-radius:40px;padding:11px;box-shadow:var(--sh-lg);flex:none}
+  .scr{position:relative;width:100%;height:100%;background:var(--surface);border-radius:30px;overflow:hidden;display:flex;flex-direction:column}
+  .scr.dark{background:#0d0f16;color:#eef1f7}
+  .notch{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:90px;height:22px;background:#0c0e14;border-radius:0 0 14px 14px;z-index:5}
+  .sb{display:flex;justify-content:space-between;align-items:center;padding:12px 18px 2px;font-size:12px;font-weight:700;color:var(--ink-3)}
+  .scr.dark .sb{color:#7f8aa3}
+
+  .pad{padding:14px 16px}
+  .mt{margin-top:auto}
+  .who{display:flex;align-items:center;gap:9px}
+  .av{width:34px;height:34px;border-radius:50%;background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;display:grid;place-items:center;font-weight:800;font-size:14px;flex:none}
+  .who .nm{font-weight:700;font-size:15px;line-height:1.1}
+  .who .st{font-size:11.5px;color:var(--ink-3)}
+  .scr.dark .who .st{color:#8a93ab}
+  .pill{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;background:var(--good-soft);color:var(--good)}
+  .dot{width:7px;height:7px;border-radius:50%;background:var(--good)}
+
+  .eye{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-3)}
+  .scr.dark .eye{color:#7f8aa3}
+
+  .task{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;box-shadow:var(--sh)}
+  .task .tt{font-size:19px;font-weight:800;letter-spacing:-.01em;line-height:1.2}
+  .task .ds{font-size:13px;color:var(--ink-2);margin-top:6px}
+  .task .mt{font-size:11.5px;color:var(--ink-3);margin-top:8px}
+
+  .btn{display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:14px;font-weight:700;font-size:15px;padding:14px;width:100%;cursor:default}
+  .btn.p{background:var(--accent);color:#fff;box-shadow:0 6px 16px rgba(79,70,229,.3)}
+  .btn.g{background:var(--surface);color:var(--ink);border:1.5px solid var(--line-2)}
+  .btn.sm{padding:11px;font-size:13.5px;border-radius:12px}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+  .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .chip{display:flex;flex-direction:column;align-items:center;gap:4px;padding:11px 4px;border:1px solid var(--line);border-radius:13px;background:var(--surface);font-size:11.5px;font-weight:700;color:var(--ink-2)}
+  .chip .ci{font-size:17px}
+
+  .nx{display:flex;align-items:center;gap:11px;padding:11px 12px;border:1px solid var(--line);border-radius:13px;background:var(--surface)}
+  .nx .ni{width:28px;height:28px;border-radius:8px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:800;font-size:12px;flex:none}
+  .nx .nt{font-size:13.5px;font-weight:600}
+  .nx .ns{font-size:11px;color:var(--ink-3)}
+
+  .circle{width:26px;height:26px;border-radius:50%;border:2px solid var(--line-2);flex:none}
+  .circle.done{background:var(--good);border-color:var(--good);position:relative}
+  .circle.done:after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-size:14px;font-weight:800}
+  .circle.now{border-color:var(--accent)}
+  .li{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line)}
+  .li .lt{font-size:14px;font-weight:600}
+  .li.done .lt{color:var(--ink-3);text-decoration:line-through}
+  .li .ls{font-size:11px;color:var(--ink-3)}
+  .prog{height:8px;border-radius:999px;background:var(--line);overflow:hidden}
+  .prog>i{display:block;height:100%;width:43%;background:var(--accent);border-radius:999px}
+
+  .banner{border-radius:16px;padding:13px 15px;display:flex;align-items:center;gap:10px;font-weight:700;font-size:14px}
+  .banner.on{background:var(--good-soft);color:var(--good)}
+
+  .foot{font-size:10.5px;color:var(--ink-3);text-align:center;padding:8px 14px 14px;border-top:1px dashed var(--line)}
+  .scr.dark .foot{border-color:#232838;color:#6b748c}
+
+  /* dark concept bits */
+  .scr.dark .task{background:#161a24;border-color:#242a38}
+  .scr.dark .task .ds{color:#aab2c6}
+  .scr.dark .task .mt,.scr.dark .nx .ns{color:#7f8aa3}
+  .scr.dark .btn.g{background:#161a24;border-color:#2b3243;color:#eef1f7}
+  .scr.dark .zlink{color:#aab2c6}
+
+  .legend{margin-top:40px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px 22px;box-shadow:var(--sh)}
+  .legend h3{margin:0 0 12px;font-size:16px}
+  .legend ol{margin:0;padding-left:22px}
+  .legend li{margin-bottom:10px;font-size:14px;color:var(--ink-2)}
+  .legend li b{color:var(--ink)}
+  .tagrow{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin-top:4px}
+  .tg{font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent)}
+  .tg.fast{background:var(--good-soft);color:var(--good)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="pg">
+    <h1>Annotator board — 5 design directions</h1>
+    <p>Each phone below is the <b>annotator's entire experience</b>: one focused screen, fewest taps, no admin, no roster, no settings. Leads get a separate PIN-locked console. Same sample data in all five so you're comparing the <i>design</i>, not the content.</p>
+  </header>
+  <div class="note">
+    <b>Sample annotator:</b> Bobby, on shift since 9:02. Current task: “Label dialogue turns · Batch 17”. One upcoming task queued. Pick the direction you like best and I'll fully build it into the live site.
+  </div>
+
+  <div class="grid">
+
+    <!-- 1 FOCUS CARD -->
+    <div class="concept">
+      <div class="phone"><div class="scr">
+        <div class="notch"></div>
+        <div class="sb"><span>9:41</span><span>shift board</span></div>
+        <div class="pad" style="display:flex;flex-direction:column;gap:16px;height:100%">
+          <div class="who">
+            <div class="av">B</div>
+            <div><div class="nm">Bobby</div><div class="st">On shift since 9:02</div></div>
+            <span class="pill" style="margin-left:auto"><span class="dot"></span>Working</span>
+          </div>
+          <div style="margin:auto 0;display:flex;flex-direction:column;gap:14px">
+            <div class="eye">Your task right now</div>
+            <div class="task">
+              <div class="tt">Label dialogue turns · Batch 17</div>
+              <div class="ds">Tag each turn with intent. Skip anything ambiguous.</div>
+            </div>
+            <button class="btn p">Open &amp; work&nbsp;→</button>
+            <div class="row3">
+              <div class="chip"><span class="ci">☕</span>Break</div>
+              <div class="chip"><span class="ci">✓</span>Done</div>
+              <div class="chip"><span class="ci">⏹</span>End</div>
+            </div>
+          </div>
+        </div>
+        <div class="foot">Annotator view · no roster · no settings · no “lead”</div>
+      </div></div>
+      <div class="cap">
+        <div><span class="num">1</span><h2>Focus Card</h2></div>
+        <p>One task, centered, with a single big action. The calmest option — nothing on screen but the next thing to do.</p>
+        <div class="tagrow"><span class="tg fast">2 taps to work</span><span class="tg">least clutter</span></div>
+        <div class="lead"><b>Lead:</b> separate full console behind the PIN</div>
+      </div>
+    </div>
+
+    <!-- 2 NOW & NEXT -->
+    <div class="concept">
+      <div class="phone"><div class="scr">
+        <div class="notch"></div>
+        <div class="sb"><span>9:41</span><span>shift board</span></div>
+        <div class="pad" style="display:flex;flex-direction:column;gap:14px;height:100%">
+          <div class="who">
+            <div class="av">B</div>
+            <div><div class="nm">Bobby</div><div class="st">On shift since 9:02</div></div>
+            <span class="pill" style="margin-left:auto"><span class="dot"></span>Working</span>
+          </div>
+          <div class="eye">Now</div>
+          <div class="task">
+            <div class="tt" style="font-size:17px">Label dialogue turns · Batch 17</div>
+            <div class="ds">Tag each turn with intent. Skip ambiguous.</div>
+            <button class="btn p sm" style="margin-top:12px">Open &amp; work&nbsp;→</button>
+            <div class="row2" style="margin-top:9px">
+              <div class="chip" style="flex-direction:row;gap:6px"><span>☕</span>Break</div>
+              <div class="chip" style="flex-direction:row;gap:6px"><span>✓</span>Mark done</div>
+            </div>
+          </div>
+          <div class="eye">Up next</div>
+          <div class="nx"><div class="ni">2</div><div><div class="nt">QA review · Batch 12</div><div class="ns">Queued for you</div></div></div>
+          <div class="nx" style="opacity:.6"><div class="ni">3</div><div><div class="nt">Label dialogue · Batch 18</div><div class="ns">Later</div></div></div>
+          <button class="btn g sm mt">End shift</button>
+        </div>
+        <div class="foot">Annotator view · only your queue</div>
+      </div></div>
+      <div class="cap">
+        <div><span class="num">2</span><h2>Now &amp; Next</h2></div>
+        <p>Current task up top, a short “up next” list below. Keeps focus but shows what's coming so nobody wonders.</p>
+        <div class="tagrow"><span class="tg fast">2 taps to work</span><span class="tg">sees the queue</span></div>
+        <div class="lead"><b>Lead:</b> separate full console behind the PIN</div>
+      </div>
+    </div>
+
+    <!-- 3 BIG BUTTON KIOSK -->
+    <div class="concept">
+      <div class="phone"><div class="scr">
+        <div class="notch"></div>
+        <div class="sb"><span>9:41</span><span>shift board</span></div>
+        <div class="pad" style="display:flex;flex-direction:column;gap:14px;height:100%">
+          <div class="who">
+            <div class="av">B</div>
+            <div><div class="nm">Bobby</div></div>
+          </div>
+          <div class="banner on"><span class="dot"></span>On shift · 1h 58m</div>
+          <div style="margin-top:4px">
+            <div class="eye">Doing now</div>
+            <div style="font-size:21px;font-weight:800;letter-spacing:-.01em;line-height:1.2;margin-top:6px">Label dialogue turns · Batch 17</div>
+          </div>
+          <button class="btn p" style="padding:20px;font-size:17px;margin-top:2px">▶&nbsp; Open task</button>
+          <div class="row2">
+            <button class="btn g" style="padding:18px">☕ Break</button>
+            <button class="btn g" style="padding:18px">✓ Done</button>
+          </div>
+          <button class="btn g sm mt">End shift</button>
+        </div>
+        <div class="foot">Annotator view · big targets, one hand</div>
+      </div></div>
+      <div class="cap">
+        <div><span class="num">3</span><h2>Big-Button Kiosk</h2></div>
+        <p>Huge tap targets, almost no reading. Fastest for phones and people in a hurry — hard to mis-tap.</p>
+        <div class="tagrow"><span class="tg fast">1 tap to work</span><span class="tg">thumb-friendly</span></div>
+        <div class="lead"><b>Lead:</b> separate full console behind the PIN</div>
+      </div>
+    </div>
+
+    <!-- 4 CALM ZEN DARK -->
+    <div class="concept">
+      <div class="phone"><div class="scr dark">
+        <div class="notch"></div>
+        <div class="sb"><span>9:41</span><span>shift board</span></div>
+        <div class="pad" style="display:flex;flex-direction:column;height:100%;text-align:center">
+          <div class="who" style="justify-content:center">
+            <div class="st" style="font-size:12px;color:#8a93ab">Bobby · on shift 1h 58m</div>
+          </div>
+          <div style="margin:auto 0;display:flex;flex-direction:column;gap:22px;align-items:center">
+            <div class="eye" style="color:#6b748c">Right now</div>
+            <div style="font-family:var(--display);font-size:25px;font-weight:800;letter-spacing:-.02em;line-height:1.25;max-width:22ch">Label dialogue turns · Batch 17</div>
+            <div style="font-size:13px;color:#aab2c6;max-width:26ch">Tag each turn with intent. Skip ambiguous.</div>
+            <button class="btn g" style="width:auto;padding:14px 30px;border-radius:999px">Open task&nbsp;→</button>
+          </div>
+          <div style="display:flex;justify-content:center;gap:22px;padding-bottom:10px;font-size:13px;font-weight:700">
+            <span class="zlink">☕ Break</span>
+            <span class="zlink">✓ Done</span>
+            <span class="zlink">End shift</span>
+          </div>
+        </div>
+        <div class="foot">Annotator view · distraction-free</div>
+      </div></div>
+      <div class="cap">
+        <div><span class="num">4</span><h2>Calm / Zen</h2></div>
+        <p>Dark, quiet, lots of space, one task in the middle. The direct answer to “too much weird stuff popping up”.</p>
+        <div class="tagrow"><span class="tg fast">2 taps to work</span><span class="tg">zero noise</span></div>
+        <div class="lead"><b>Lead:</b> separate full console behind the PIN</div>
+      </div>
+    </div>
+
+    <!-- 5 CHECKLIST DAY -->
+    <div class="concept">
+      <div class="phone"><div class="scr">
+        <div class="notch"></div>
+        <div class="sb"><span>9:41</span><span>shift board</span></div>
+        <div class="pad" style="display:flex;flex-direction:column;gap:12px;height:100%">
+          <div class="who">
+            <div class="av">B</div>
+            <div><div class="nm">Bobby</div><div class="st">On shift · 1h 58m</div></div>
+          </div>
+          <div>
+            <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;color:var(--ink-2);margin-bottom:6px"><span>Today</span><span>3 / 7 done</span></div>
+            <div class="prog"><i></i></div>
+          </div>
+          <div style="overflow:hidden">
+            <div class="li done"><span class="circle done"></span><div><div class="lt">Label dialogue · Batch 14</div></div></div>
+            <div class="li done"><span class="circle done"></span><div><div class="lt">QA review · Batch 11</div></div></div>
+            <div class="li done"><span class="circle done"></span><div><div class="lt">Label dialogue · Batch 15</div></div></div>
+            <div class="task" style="margin:8px 0;padding:13px">
+              <div style="display:flex;align-items:center;gap:11px"><span class="circle now"></span><div style="font-size:14.5px;font-weight:800">Label dialogue · Batch 17</div></div>
+              <button class="btn p sm" style="margin-top:11px">Open &amp; work&nbsp;→</button>
+            </div>
+            <div class="li"><span class="circle"></span><div><div class="lt">QA review · Batch 12</div><div class="ls">Up next</div></div></div>
+            <div class="li"><span class="circle"></span><div><div class="lt">Label dialogue · Batch 18</div></div></div>
+          </div>
+          <button class="btn g sm mt">☕ Break · End shift</button>
+        </div>
+        <div class="foot">Annotator view · tick to advance</div>
+      </div></div>
+      <div class="cap">
+        <div><span class="num">5</span><h2>Checklist Day</h2></div>
+        <p>Your day as a tick-list. Current task highlighted; tap the circle to finish and it auto-advances. Progress is visible.</p>
+        <div class="tagrow"><span class="tg fast">2 taps to work</span><span class="tg">shows progress</span></div>
+        <div class="lead"><b>Lead:</b> separate full console behind the PIN</div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="legend">
+    <h3>How to choose</h3>
+    <ol>
+      <li><b>Focus Card</b> — purest “one thing at a time”. Best if you want the absolute least on screen.</li>
+      <li><b>Now &amp; Next</b> — same focus, but annotators can glance at what's coming. Good middle ground.</li>
+      <li><b>Big-Button Kiosk</b> — fewest, biggest taps. Best for phones and speed; least elegant.</li>
+      <li><b>Calm / Zen</b> — dark and silent, directly answers the “weird stuff popping up” complaint.</li>
+      <li><b>Checklist Day</b> — feels like a to-do list with progress; most motivating, slightly busier.</li>
+    </ol>
+    <p style="margin:6px 0 0;font-size:13px;color:var(--ink-3)">All five remove the team board, the lead button and settings from the annotator entirely, cut every action to 1–2 taps, and replace the popping black toast with calm inline state. The lead console (roster, schedule, tasks, live coverage, hours) is unchanged in power but lives behind the PIN, out of annotators' sight.</p>
+  </div>
+</div>
+</body>
+</html>
