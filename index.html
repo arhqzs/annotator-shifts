@@ -359,7 +359,7 @@ var S = {
   loaded:{people:false,shifts:false,sessions:false,tasks:false,settings:false},
   loadTimedOut:false, loadError:false,
   meId:lsGet('as_me'), mode:WANT_LEAD?'lead':'me',
-  leadOk:false, leadDev:lsGet('as_lead_dev')==='1', _memLead:null, _leadInit:false,
+  leadOk:false, _memLead:null, _leadInit:false,
   theme:lsGet('as_theme'),
   tab:null, now:new Date(),
   modal:false, boardFilterProblems:false, taskFilter:'all', histPerson:'', expand:{},
@@ -435,7 +435,7 @@ function orgName(){ return (S.settings&&S.settings.orgName)||'Annotator Shifts';
 function pinChosen(){ return !!(S.settings && S.settings.leadPin!=null); }
 function leadPin(){ return pinChosen()?String(S.settings.leadPin):'0000'; }
 function leadTok(){ return 'pin:'+leadPin(); }
-function grantLead(){ S.leadOk=true; S.leadDev=true; S._memLead=leadTok(); lsSet('as_lead2',leadTok()); lsSet('as_lead_dev','1'); }
+function grantLead(){ S.leadOk=true; S._memLead=leadTok(); lsSet('as_lead2',leadTok()); lsSet('as_lead_dev','1'); }
 
 function onShiftNow(p){
   var z=tzParts(S.now,p.timezone||'UTC');
@@ -872,7 +872,7 @@ function renderMe(me){
   if(!me){
     document.title=orgName();
     var gone=S.meId?personById(S.meId):null;
-    if(gone && gone.active===false){ setView('<div class="idwrap">'+bigNote('👋','You’re not on this board any more','If that’s a mistake, ask your lead to add you back.')+'<button type="button" class="linkbtn" data-act="switch-person">I’m someone else</button>'+leadDoorHTML()+'</div>'); return; }
+    if(gone && gone.active===false){ setView('<div class="idwrap">'+bigNote('👋','You’re not on this board any more','If that’s a mistake, ask your lead to add you back.')+'<button type="button" class="linkbtn" data-act="switch-person">I’m someone else</button>'+'</div>'); return; }
     setView(identityHTML()); return;
   }
   checkAlerts(me);
@@ -892,16 +892,14 @@ function noteSorted(me){
 }
 function identityHTML(){
   var ppl=sortedPeople();
-  if(!ppl.length) return '<div class="idwrap">'+bigNote('👋','Nothing here yet','Your lead is still setting things up. Check back soon.')+leadDoorHTML()+'</div>';
+  if(!ppl.length) return '<div class="idwrap">'+bigNote('👋','Nothing here yet','Your lead is still setting things up. Check back soon.')+'</div>';
   var chips=ppl.map(function(p){ return '<button type="button" class="idchip" data-pick="'+esc(p.id)+'">'+avatarHTML(p)+'<span class="nm">'+esc(p.name)+'</span></button>'; }).join('');
   return '<div class="idwrap"><h1 style="font-size:26px">Who are you?</h1>'+
     '<p class="muted" style="margin:6px 0 0">Tap your name. This device will remember you.</p>'+
     '<div class="idgrid">'+chips+'</div>'+
     '<p class="muted" style="margin-top:22px;font-size:13px">Not on the list? Ask your lead to add you.</p>'+
-    leadDoorHTML()+'</div>';
+    '</div>';
 }
-/* only ever shown on a device that has unlocked the lead console before */
-function leadDoorHTML(){ return (S.leadDev||S.leadOk)?'<button type="button" class="linkbtn" data-act="go-lead">Lead console →</button>':''; }
 function workedTodayMs(me){
   var z=tzParts(S.now,viewerTz()); var t=0;
   S.sessions.forEach(function(s){ if(s.personId!==me.id||!validISO(s.checkInAt)) return; var zz=tzParts(new Date(s.checkInAt),viewerTz()); if(zz.y===z.y&&zz.mo===z.mo&&zz.d===z.d) t+=workedMs(s); });
@@ -925,7 +923,6 @@ function meHTML(me){
   var noWrite=(S.writeBlocked||S.canWrite===false)?'<div class="flash bad" role="alert"><span>You can’t check in from here yet — ask your lead to give you “Can edit” access to this page.</span></div>':'';
   var slot='<div class="slot">'+(noWrite||flashHTML()||alertHTML(me))+'</div>';
   var pidA=' data-pid="'+esc(me.id)+'"';
-  var door=leadDoorHTML();
 
   /* 1 — not on shift: one button */
   if(!sess){
@@ -943,7 +940,7 @@ function meHTML(me){
       '<button type="button" class="big '+(over?'plain':'go')+'" data-act="clock-in"'+pidA+'>'+(over?'Start another shift':'Start shift')+'</button>'+
       first+(!over&&wt>=60000?'<div class="peek">Worked '+esc(msLabel(wt))+' so far today</div>':'')+
       (recent?'<button type="button" class="linkbtn" data-act="resume-shift" data-sid="'+esc(last.id)+'">Ended by mistake? Carry on with your shift</button>':'')+
-      door+'</div>';
+      '</div>';
   }
 
   /* 2 — on a break: one button */
@@ -951,7 +948,7 @@ function meHTML(me){
     return '<div class="me">'+slot+
       '<div class="me-hello">On a break</div><div class="me-sub">Away for <span class="tnum" data-live="since" data-since="'+esc(ob.start)+'">'+esc(elapsedLabel(ob.start))+'</span>'+(ct.task?' · your task is waiting for you':'')+'</div>'+
       '<button type="button" class="big go" data-act="break-end"'+pidA+'>I’m back</button>'+
-      '<button type="button" class="linkbtn" data-act="clock-out"'+pidA+'>End shift instead</button>'+door+'</div>';
+      '<button type="button" class="linkbtn" data-act="clock-out"'+pidA+'>End shift instead</button></div>';
   }
 
   /* 3 — on shift */
@@ -963,7 +960,7 @@ function meHTML(me){
   if(!ct.task){
     return '<div class="me">'+slot+status+
       '<div class="taskcard"><div class="tt">You’re all caught up</div><div class="ds">No tasks for you right now. A new one will show up here the moment your lead assigns it.</div></div>'+
-      '<div class="acts two">'+brk+end+'</div>'+askN+door+'</div>';
+      '<div class="acts two">'+brk+end+'</div>'+askN+'</div>';
   }
   var t=ct.task; var url=safeUrl(t.url); var idA=' data-id="'+esc(t.id)+'"';
   var queue=queueFor(me.id).filter(function(x){return x.id!==t.id;});
@@ -981,7 +978,7 @@ function meHTML(me){
   else primary='<button type="button" class="big primary" data-act="task-start"'+idA+'>Start this task</button>';
   var acts=doneTile?('<div class="acts">'+brk+'<button type="button" class="act" data-act="task-done"'+idA+'>'+ICO_DONE+'Done</button>'+end+'</div>'):('<div class="acts two">'+brk+end+'</div>');
   var stuck=blocked?'':'<button type="button" class="linkbtn" data-act="task-block"'+idA+'>Stuck on this task?</button>';
-  return '<div class="me">'+slot+status+card+primary+acts+peek+stuck+askN+door+'</div>';
+  return '<div class="me">'+slot+status+card+primary+acts+peek+stuck+askN+'</div>';
 }
 function blockSheet(t){
   var reasons=['The link doesn’t work','I don’t have access','The instructions are unclear','Something else'];
