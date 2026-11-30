@@ -17,7 +17,7 @@
     --warn:#c2410c; --warn-soft:#fdeede; --warn-ink:#9a3412;
     --bad:#dc2626; --bad-soft:#fdeaea; --bad-ink:#b01c1c;
     --info:#0369a1; --info-soft:#e4f1fb; --info-ink:#075985;
-    --muted:#5f6675; --muted-soft:#eef0f4;
+    --muted:#5f6675; --muted-soft:#eef0f4; --field-line:#8a93a6;
     --go:#15803d; --go-ink:#ffffff;
     --shadow:0 1px 2px rgba(18,22,34,.06),0 4px 16px rgba(18,22,34,.06);
     --shadow-lg:0 8px 40px rgba(18,22,34,.16);
@@ -35,7 +35,7 @@
     --warn:#f08a4b; --warn-soft:#35210f; --warn-ink:#f6b483;
     --bad:#f0616b; --bad-soft:#36161a; --bad-ink:#f3a0a6;
     --info:#4fb3ef; --info-soft:#122633; --info-ink:#9bd4f6;
-    --muted:#9aa3b6; --muted-soft:#232834;
+    --muted:#9aa3b6; --muted-soft:#232834; --field-line:#5f687d;
     --go:#22a558; --go-ink:#06140b;
     --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 18px rgba(0,0,0,.4);
     --shadow-lg:0 10px 48px rgba(0,0,0,.6);
@@ -49,7 +49,7 @@
     --warn:#f08a4b; --warn-soft:#35210f; --warn-ink:#f6b483;
     --bad:#f0616b; --bad-soft:#36161a; --bad-ink:#f3a0a6;
     --info:#4fb3ef; --info-soft:#122633; --info-ink:#9bd4f6;
-    --muted:#9aa3b6; --muted-soft:#232834;
+    --muted:#9aa3b6; --muted-soft:#232834; --field-line:#5f687d;
     --go:#22a558; --go-ink:#06140b;
     --shadow:0 1px 2px rgba(0,0,0,.4),0 4px 18px rgba(0,0,0,.4);
     --shadow-lg:0 10px 48px rgba(0,0,0,.6);
@@ -167,7 +167,7 @@
 
   /* Forms */
   label.field{display:flex;flex-direction:column;gap:5px;font-size:13px;font-weight:600;color:var(--ink-2)}
-  input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--surface);border:1px solid var(--line-2);border-radius:10px;padding:10px 12px;width:100%;min-height:42px}
+  input,select,textarea{font:inherit;font-size:16px;color:var(--ink);background:var(--surface);border:1px solid var(--field-line);border-radius:10px;padding:10px 12px;width:100%;min-height:42px}
   input::placeholder,textarea::placeholder{color:var(--ink-3);opacity:1}
   input:focus,select:focus,textarea:focus{outline:none;border-color:var(--brand);box-shadow:0 0 0 3px var(--brand-soft)}
   input[type=checkbox]{width:auto;min-height:0}
@@ -188,7 +188,8 @@
   .dayrow7 .daychip{min-width:0}
   .hsrow{display:grid;grid-template-columns:58px minmax(0,1fr) 12px minmax(0,1fr);gap:8px;align-items:center}
   .hsrow input{min-width:0;padding-left:8px;padding-right:8px}
-  .hsrow.off input{opacity:.45}
+  .hsrow.off input{color:var(--ink-3);border-style:dashed}
+  @media(max-width:440px){ .hsrow{grid-template-columns:minmax(0,1fr) 12px minmax(0,1fr);row-gap:4px} .hsrow .daychip{grid-column:1/-1;justify-self:start;width:auto;padding:6px 14px} }
   .hsrow .daychip{flex:none;min-width:0;width:58px}
 
   /* Modal / sheet */
@@ -267,7 +268,7 @@
   .sbx{flex:none;background:#9a3412;color:#ffffff;font-size:11px;font-weight:700;padding:3px 10px;text-align:center}
 
   /* ---- v8 review fixes ---- */
-  .slot{min-height:52px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px}
+  .slot{min-height:64px;display:flex;flex-direction:column;justify-content:flex-end;gap:8px}
   .pill{max-width:100%}
   .pname{overflow-wrap:anywhere}
   .pname .pill,.psub .pill,.ptask .pill{white-space:normal;border-radius:12px;text-align:left}
@@ -339,7 +340,7 @@ var S = {
   loaded:{people:false,shifts:false,sessions:false,tasks:false,settings:false},
   loadTimedOut:false, loadError:false,
   meId:lsGet('as_me'), mode:WANT_LEAD?'lead':'me',
-  leadOk:false, leadDev:(lsGet('as_lead_dev')==='1'||lsGet('as_lead')==='1'), _memLead:null, _leadInit:false,
+  leadOk:false, leadDev:lsGet('as_lead_dev')==='1', _memLead:null, _leadInit:false,
   theme:lsGet('as_theme'),
   tab:null, now:new Date(),
   modal:false, boardFilterProblems:false, taskFilter:'all', histPerson:'', expand:{},
@@ -439,11 +440,15 @@ function todaysShift(p){
   return null;
 }
 /* absolute start of the shift that is running now */
+/* wall-clock time in a timezone -> real instant (correct across daylight-saving changes) */
+function tzOffsetMin(ms,tz){ var z=tzParts(new Date(ms),tz); return Math.round((Date.UTC(z.y,z.mo-1,z.d,z.hour,z.minute)-Math.floor(ms/60000)*60000)/60000); }
+function localToMs(y,mo,d,min,tz){ var guess=Date.UTC(y,mo-1,d)+min*60000; var off=tzOffsetMin(guess,tz); var t=guess-off*60000; var off2=tzOffsetMin(t,tz); if(off2!==off) t=guess-off2*60000; return t; }
 function shiftStartMs(p, os){
-  var z=tzParts(S.now,p.timezone||'UTC');
-  var into=(os.tail? z.minOfDay+1440 : z.minOfDay)-(os.startMin||0);
-  return Math.floor(S.now.getTime()/60000)*60000 - into*60000;
+  var tz=p.timezone||'UTC'; var z=tzParts(S.now,tz);
+  var d=new Date(Date.UTC(z.y,z.mo-1,z.d-(os.tail?1:0)));
+  return localToMs(d.getUTCFullYear(),d.getUTCMonth()+1,d.getUTCDate(),os.startMin||0,tz);
 }
+var EARLY_MS=180*60000; // a session counts for a shift if it began at most 3h before the shift
 function openOverdue(sess){ if(!sess) return false; return hoursBetween(sess.checkInAt,nowISO())>openFlagHrs(); }
 function prioRank(t){ var m={high:0,normal:1,low:2}; var v=m[t.priority]; return v==null?1:v; }
 function queueFor(pid){
@@ -468,14 +473,14 @@ function statusOf(p){
   if(os.onShift && clocked) return {key:'working',label:'On shift',cls:'ok',color:'var(--ok)'};
   if(os.onShift && !clocked){
     var start=shiftStartMs(p,os);
-    var wasIn=S.sessions.some(function(s){ return s.personId===p.id && s.checkOutAt && new Date(s.checkOutAt).getTime()>start; });
+    var wasIn=S.sessions.some(function(s){ return s.personId===p.id && s.checkOutAt && validISO(s.checkInAt) && new Date(s.checkOutAt).getTime()>start && new Date(s.checkInAt).getTime()>=start-EARLY_MS; });
     if(wasIn) return {key:'left',label:'Clocked out early',cls:'warn',color:'var(--warn)'};
     if(S.now.getTime() < start+grace()*60000) return {key:'expected',label:'Expected soon',cls:'muted',color:'var(--muted)'};
     return {key:'absent',label:'Absent',cls:'bad',color:'var(--bad)'};
   }
   if(!os.onShift && clocked) return {key:'unscheduled',label:'Clocked in (off-schedule)',cls:'info',color:'var(--info)'};
   var z2=tzParts(S.now,p.timezone||'UTC');
-  var didToday=S.sessions.some(function(s){ if(s.personId!==p.id||!s.checkOutAt||!validISO(s.checkInAt)) return false; var zz=tzParts(new Date(s.checkInAt),p.timezone||'UTC'); return zz.y===z2.y&&zz.mo===z2.mo&&zz.d===z2.d; });
+  var didToday=S.sessions.some(function(s){ if(s.personId!==p.id||!s.checkOutAt||!validISO(s.checkInAt)) return false; return [s.checkInAt,s.checkOutAt].some(function(v){ var zz=tzParts(new Date(v),p.timezone||'UTC'); return zz.y===z2.y&&zz.mo===z2.mo&&zz.d===z2.d; }); });
   if(didToday) return {key:'done',label:'Done for the day',cls:'muted',color:'var(--muted)'};
   return {key:'off',label:'Off',cls:'muted',color:'var(--muted)'};
 }
@@ -483,11 +488,11 @@ function statusOf(p){
 function isLateClockedIn(p){
   var os=onShiftNow(p), sess=openSessionFor(p.id); if(!os.onShift||!sess) return false;
   var start=shiftStartMs(p,os); var first=null;
-  S.sessions.forEach(function(s){ if(s.personId!==p.id||!validISO(s.checkInAt)) return; var ci=new Date(s.checkInAt).getTime(); var co=s.checkOutAt?new Date(s.checkOutAt).getTime():Infinity; if(co>start && (first==null||ci<first)) first=ci; });
+  S.sessions.forEach(function(s){ if(s.personId!==p.id||!validISO(s.checkInAt)) return; var ci=new Date(s.checkInAt).getTime(); var co=s.checkOutAt?new Date(s.checkOutAt).getTime():Infinity; if(co>start && ci>=start-EARLY_MS && (first==null||ci<first)) first=ci; });
   return first!=null && first > start+grace()*60000;
 }
 function coverage(){
-  var ppl=activePeople(); var sched=0,clocked=0,gap=0,late=0,absent=0,blocked=0,notask=0,overdue=0,onbreak=0,left=0;
+  var ppl=activePeople(); var sched=0,clocked=0,gap=0,late=0,absent=0,blocked=0,notask=0,overdue=0,onbreak=0,left=0,unsched=0;
   ppl.forEach(function(p){
     var os=onShiftNow(p), sess=openSessionFor(p.id), od=sess&&openOverdue(sess);
     var st=statusOf(p);
@@ -497,13 +502,14 @@ function coverage(){
     if(os.onShift&&!sess) gap++;
     if(st.key==='absent') absent++;
     if(st.key==='left') left++;
+    if(st.key==='unscheduled') unsched++;
     if(isLateClockedIn(p)) late++;
     if(od) overdue++;
     var ct=currentTask(p);
     if(os.onShift&&sess&&!od&&!openBreak(sess)&&ct.kind!=='working'&&ct.kind!=='next') notask++;
     if(stuckTaskOf(p)) blocked++;
   });
-  return {sched:sched,clocked:clocked,gap:gap,late:late,absent:absent,left:left,blocked:blocked,notask:notask,overdue:overdue,onbreak:onbreak,total:ppl.length};
+  return {sched:sched,clocked:clocked,gap:gap,late:late,absent:absent,left:left,blocked:blocked,notask:notask,overdue:overdue,onbreak:onbreak,unsched:unsched,total:ppl.length};
 }
 function exceptionRank(p){
   var st=statusOf(p); var ct=currentTask(p); var os=onShiftNow(p); var sess=openSessionFor(p.id);
@@ -597,39 +603,42 @@ async function clockIn(pid){
 }
 async function clockOut(pid){
   var sess=openSessionFor(pid); if(!sess) return;
-  var byLead=isLead(); var now=nowISO();
-  var patch=stamp({checkOutAt:now, closedBy:byLead?'lead':'self'});
-  var prevBreaks=(sess.breaks||[]).slice();
-  var ob=openBreak(sess);
-  if(ob){ var br=prevBreaks.slice(); br[br.length-1]={start:ob.start,end:now}; patch.breaks=br; } // a running break ends with the shift
-  var ok=await write('sessions/'+sess.id, patch, true);
-  if(ok){ var p=personById(pid); var worked=msLabel(workedMs(Object.assign({},sess,patch)));
-    (byLead?leadToast:toast)((byLead&&p?firstName(p)+' clocked out':'Shift ended')+' · worked '+worked, {undoLabel:byLead?'Undo clock-out':'Undo — I’m still working', undo:function(){ var back={checkOutAt:null,closedBy:null}; if(ob) back.breaks=prevBreaks; write('sessions/'+sess.id, stamp(back), true); }}); }
+  var byLead=isLead(); var c=closePatch(sess, byLead?'lead':'self');
+  var ok=await write('sessions/'+sess.id, c.patch, true);
+  if(ok){ var p=personById(pid); var worked=msLabel(workedMs(Object.assign({},sess,c.patch)));
+    var msg=c.planned?((byLead&&p?firstName(p)+'’s':'Your')+' forgotten shift was closed at its scheduled end ('+fmtClock(new Date(c.end),viewerTz())+')')
+      :((byLead&&p?firstName(p)+' clocked out':'Shift ended')+' · worked '+worked);
+    (byLead?leadToast:toast)(msg, {undoLabel:byLead?'Undo clock-out':'Undo — I’m still working', undo:function(){ if(openSessionFor(pid)) return; write('sessions/'+sess.id, reopenPatch(c), true); }}); }
 }
-function resumeShift(sid){ var s=sessionById(sid); if(!s||!s.checkOutAt||openSessionFor(s.personId)) return; write('sessions/'+sid, stamp({checkOutAt:null, closedBy:null}), true); }
+function resumeShift(sid){ var s=sessionById(sid); S.flash=null; clearTimeout(flashTimer); if(!s||!s.checkOutAt||openSessionFor(s.personId)){ render(); return; } write('sessions/'+sid, stamp({checkOutAt:null, closedBy:null}), true); }
 /* the scheduled end of the shift a session was for (used to close a forgotten clock-out sensibly) */
 function plannedEndISO(sess){
-  var p=personById(sess.personId); if(!p||!validISO(sess.checkInAt)) return null;
-  var ci=new Date(sess.checkInAt).getTime(); var z=tzParts(new Date(ci),p.timezone||'UTC'); var best=null;
-  shiftsFor(p.id).forEach(function(sh){ var on=sh.endMin<=sh.startMin; var m=null;
-    if(sh.dayOfWeek===z.dow){ var end=on?sh.endMin+1440:sh.endMin; if(z.minOfDay<end && z.minOfDay>=sh.startMin-180) m=end-z.minOfDay; }
-    else if(on && sh.dayOfWeek===((z.dow+6)%7) && z.minOfDay<sh.endMin) m=sh.endMin-z.minOfDay;
-    if(m!=null && m>0 && (best==null||m<best)) best=m; });
+  var p=personById(sess.personId); if(!p||!validISO(sess.checkInAt)) return null; var tz=p.timezone||'UTC';
+  var ci=new Date(sess.checkInAt).getTime(); var z=tzParts(new Date(ci),tz); var best=null, wall=null;
+  shiftsFor(p.id).forEach(function(sh){ var on=sh.endMin<=sh.startMin; var m=null, w=null;
+    if(sh.dayOfWeek===z.dow){ var end=on?sh.endMin+1440:sh.endMin; if(z.minOfDay<end && z.minOfDay>=sh.startMin-180){ m=end-z.minOfDay; w=end; } }
+    else if(on && sh.dayOfWeek===((z.dow+6)%7) && z.minOfDay<sh.endMin){ m=sh.endMin-z.minOfDay; w=sh.endMin; }
+    if(m!=null && m>0 && (best==null||m<best)){ best=m; wall=w; } });
   if(best==null) return null;
-  var t=ci+best*60000; if(t>=Date.now()) return null;
+  var t=localToMs(z.y,z.mo,z.d,wall,tz); if(t<=ci || t>=Date.now()) return null;
   return new Date(t).toISOString();
 }
-async function fixClockout(sess){
-  var planned=openOverdue(sess)?plannedEndISO(sess):null;
-  var end=planned||nowISO();
-  var patch=stamp({checkOutAt:end, closedBy:'lead'});
-  var prevBreaks=(sess.breaks||[]).slice(); var ob=openBreak(sess);
+/* how to close an open session: a forgotten one ends at its scheduled shift end, a running break ends with it */
+function closePatch(sess, by){
+  var planned=openOverdue(sess)?plannedEndISO(sess):null; var end=planned||nowISO();
+  var patch=stamp({checkOutAt:end, closedBy:by}); var prevBreaks=(sess.breaks||[]).slice(); var ob=openBreak(sess);
   if(ob){ var br=prevBreaks.slice(); if(new Date(ob.start).getTime()<new Date(end).getTime()) br[br.length-1]={start:ob.start,end:end}; else br.pop(); patch.breaks=br; }
-  var ok=await write('sessions/'+sess.id, patch, true);
+  return {patch:patch, planned:planned, end:end, prevBreaks:prevBreaks, ob:ob};
+}
+function reopenPatch(c){ var back={checkOutAt:null,closedBy:null}; if(c.ob) back.breaks=c.prevBreaks; return stamp(back); }
+async function fixClockout(sess){
+  var c=closePatch(sess,'lead');
+  var ok=await write('sessions/'+sess.id, c.patch, true);
   if(ok){ var p=personById(sess.personId);
-    leadToast(planned?('Closed at the end of '+(p?firstName(p)+'’s':'their')+' shift ('+fmtClock(new Date(end),viewerTz())+')'):'Shift closed now', {undoLabel:'Undo close', undo:function(){ var back={checkOutAt:null,closedBy:null}; if(ob) back.breaks=prevBreaks; write('sessions/'+sess.id, stamp(back), true); }}); }
+    leadToast(c.planned?('Closed at the end of '+(p?firstName(p)+'’s':'their')+' shift ('+fmtClock(new Date(c.end),viewerTz())+')'):'Shift closed now', {undoLabel:'Undo close', undo:function(){ write('sessions/'+sess.id, reopenPatch(c), true); }}); }
 }
 async function setTaskStatus(task, status, extra, silent){
+  var byLead=isLead();
   var patch=stamp(Object.assign({status:status}, extra||{}));
   if(status==='in_progress'){ patch.startedAt=task.startedAt||nowISO();
     if(task.assigneeId){ tasksFor(task.assigneeId).forEach(function(t){ if(t.id!==task.id&&t.status==='in_progress'){ write('tasks/'+t.id, stamp({status:'todo'}), true); } }); }
@@ -642,7 +651,11 @@ async function setTaskStatus(task, status, extra, silent){
   var verb=status==='done'?'Done':status==='in_progress'?'Started':status==='blocked'?'Your lead has been told':status==='todo'?'Back in the queue':'Updated';
   var ul={done:'Undo done','in_progress':'Undo start',blocked:'Undo',todo:'Undo'}[status]||'Undo';
   var tt=task.title&&task.title.length>44?task.title.slice(0,42)+'…':(task.title||'task');
-  toast(verb+' · '+tt, {undoLabel:ul, undo:function(){ write('tasks/'+task.id, stamp(prev), true); }});
+  (byLead?leadToast:toast)(verb+' · '+tt, {undoLabel:ul, undo:function(){
+    var cur=taskById(task.id);
+    if(!cur || (cur.status||'todo')!==status){ (byLead?leadToast:toast)('That task was changed since — nothing to undo'); return; }
+    if(prev.status==='in_progress' && cur.assigneeId){ tasksFor(cur.assigneeId).forEach(function(t){ if(t.id!==task.id&&t.status==='in_progress') write('tasks/'+t.id, stamp({status:'todo'}), true); }); }
+    write('tasks/'+task.id, stamp(prev), true); }});
   return ok;
 }
 async function assignTask(task, pid){
@@ -689,7 +702,13 @@ function checkAlerts(me){
   var mine=myAssigned().filter(function(t){ return t.assignedAt && t.status!=='done'; });
   var acked=getAcked();
   if(!acked){ acked={}; mine.forEach(function(t){ acked[alertKey(t)]=1; }); setAcked(acked); } // first visit on this device: nothing is "new"
-  else { var live={}, changed=false; mine.forEach(function(t){ live[alertKey(t)]=1; }); Object.keys(acked).forEach(function(k){ if(!live[k]){ delete acked[k]; changed=true; } }); if(changed) setAcked(acked); }
+  else {
+    // forget an acknowledgement only when the task was re-assigned to me afresh (new assignment time),
+    // never just because it is done / taken away for a moment (undo, reopen and undo-delete must not re-alert)
+    var cur={}, all={}, changed=false; myAssigned().forEach(function(t){ cur[t.id]=alertKey(t); }); S.tasks.forEach(function(t){ all[t.id]=1; });
+    var ks=Object.keys(acked);
+    ks.forEach(function(k){ var id=k.split('@')[0]; if((id in cur && cur[id]!==k) || (!all[id] && ks.length>300)){ delete acked[k]; changed=true; } });
+    if(changed) setAcked(acked); }
   var news=mine.filter(function(t){ return !acked[alertKey(t)]; }).sort(function(a,b){ return String(a.assignedAt||'').localeCompare(String(b.assignedAt||'')); });
   var ids=news.map(function(t){return t.id;}); var prev=S._alertIds||[];
   S._alertIds=ids; S.pendingAlerts=ids;
@@ -729,7 +748,7 @@ function clearToasts(){ var r=$('#toasts'); if(r) r.innerHTML=''; }
 function flashHTML(){ var f=S.flash; if(!f) return ''; return '<div class="flash'+(f.bad?' bad':'')+'" role="status"><span>'+esc(f.msg)+'</span>'+(f.undo?'<button type="button" data-act="flash-undo">'+esc(f.undoLabel)+'</button>':'')+'</div>'; }
 
 /* ---------- modal ---------- */
-function openModal(html){ S.modal=true; var r=$('#modalRoot'); r.innerHTML='<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true">'+html+'</div></div>';
+function openModal(html){ clearToasts(); S.modal=true; var r=$('#modalRoot'); r.innerHTML='<div class="scrim" id="scrim"><div class="sheet" role="dialog" aria-modal="true">'+html+'</div></div>';
   $('#scrim').addEventListener('mousedown',function(e){ if(e.target.id==='scrim') closeModal(); });
 }
 function closeModal(){ S.modal=false; S.hs=null; $('#modalRoot').innerHTML=''; render(); }
@@ -799,7 +818,7 @@ function render(){
     return;
   }
   // remembered lead access is tied to the CURRENT pin: changing the PIN locks every other device again
-  if(!S._leadInit){ S._leadInit=true; if(lsGet('as_lead')==='1'){ lsSet('as_lead_dev','1'); lsDel('as_lead'); S.leadDev=true; } }
+  if(!S._leadInit){ S._leadInit=true; if(lsGet('as_lead')!=null) lsDel('as_lead'); /* old-version key: no longer trusted */ }
   S.leadOk=(lsGet('as_lead2')===leadTok()) || (S._memLead===leadTok());
 
   // personal link (?me=<id>) — skips the "who are you" step
@@ -838,9 +857,19 @@ function renderMe(me){
     setView(identityHTML()); return;
   }
   checkAlerts(me);
+  noteSorted(me);
   var n=(S.pendingAlerts||[]).length;
   document.title=(n?'('+n+') New task · ':'')+orgName();
   setView(meHTML(me));
+}
+/* tell the annotator when the lead has sorted a task they flagged as stuck */
+function noteSorted(me){
+  var now={}; tasksFor(me.id).forEach(function(t){ if(t.status==='blocked') now[t.id]=1; });
+  var prev=(S._stuck&&S._stuck.pid===me.id)?S._stuck.ids:null; S._stuck={pid:me.id, ids:now};
+  if(!prev) return;
+  Object.keys(prev).forEach(function(id){ var t=taskById(id); if(t && !now[id] && t.assigneeId===me.id && (t.status||'todo')==='todo' && t.updatedBy==='lead'){
+    S.flash={msg:'Your lead sorted “'+(t.title||'your task')+'” — it’s back in your list', undo:null, undoLabel:'', bad:false};
+    clearTimeout(flashTimer); flashTimer=setTimeout(function(){ S.flash=null; render(); }, 6000); } });
 }
 function identityHTML(){
   var ppl=sortedPeople();
@@ -875,7 +904,7 @@ function meHTML(me){
   var sess=openSessionFor(me.id); var ob=sess?openBreak(sess):null; var ct=currentTask(me);
   /* a reserved slot: messages appear here without pushing the buttons around */
   var noWrite=(S.writeBlocked||S.canWrite===false)?'<div class="flash bad" role="alert"><span>You can’t check in from here yet — ask your lead to give you “Can edit” access to this page.</span></div>':'';
-  var slot='<div class="slot">'+(noWrite||(alertHTML(me)+flashHTML()))+'</div>';
+  var slot='<div class="slot">'+(noWrite||flashHTML()||alertHTML(me))+'</div>';
   var pidA=' data-pid="'+esc(me.id)+'"';
   var door=leadDoorHTML();
 
@@ -923,6 +952,7 @@ function meHTML(me){
   var blocked=ct.kind==='blocked'; var working=t.status==='in_progress';
   var card='<div class="taskcard"><div class="eyebrow" style="margin-bottom:8px">'+(blocked?'Stuck — your lead has been told':'Your task')+(t.priority==='high'?' · <span style="color:var(--bad-ink)">high priority</span>':'')+'</div>'+
     '<div class="tt">'+esc(t.title)+'</div>'+(t.detail?'<div class="ds">'+esc(t.detail)+'</div>':'')+
+    (t.url&&!url?'<div class="ds">Where: '+esc(t.url)+'</div>':'')+
     (blocked&&t.blockedReason?'<div class="ds">You said: “'+esc(t.blockedReason)+'”</div>':'')+'</div>';
   var again=url?'<a class="big plain" href="'+esc(url)+'" target="_blank" rel="noopener">Open the task'+(blocked?'':' again')+' ↗</a>':'';
   var primary, doneTile=true;
@@ -1064,6 +1094,7 @@ function hoursSummary(pid){
   else label=days.map(function(d){return DOW[d];}).join(', ');
   return label+(same?' · '+minLabel(first.startMin)+'–'+minLabel(first.endMin):' · different times');
 }
+function fmtH(h){ return (Math.round(h*10)%10)?h.toFixed(1):h.toFixed(0); }
 function weekHours(pid){ var wh=0; shiftsFor(pid).forEach(function(s){ if(typeof s.startMin!=='number'||typeof s.endMin!=='number') return; wh+=((s.endMin<=s.startMin?s.endMin+1440:s.endMin)-s.startMin)/60; }); return wh; }
 function hoursRowHTML(p){
   var hs=hoursSummary(p.id);
@@ -1080,7 +1111,7 @@ function shareCardHTML(){
 }
 function setupHTML(){
   var ppl=sortedPeople();
-  var s1=ppl.length>0, s2=anyShift(), s3=S.tasks.length>0;
+  var s1=ppl.length>0, s2=s1&&ppl.every(function(p){ return shiftsFor(p.id).length>0; }), s3=S.tasks.length>0;
   var doneN=[s1,s2,s3].filter(Boolean).length; var pct=Math.round(doneN/3*100); var allset=s1&&s2&&s3;
   function head(n, done, title){ return '<div class="row"><span class="stepnum'+(done?' done':'')+'">'+(done?'✓':n)+'</span><div style="font-weight:700;font-size:16px">'+title+'</div></div>'; }
   var c1='<div class="stack" style="gap:10px">'+head(1,s1,'Add your team')+
@@ -1118,13 +1149,13 @@ function boardHTML(){
   ppl.sort(function(a,b){ return exceptionRank(a)-exceptionRank(b) || String(a.name||'').localeCompare(String(b.name||'')); });
   var inNow=cov.sched-cov.gap; var pct=cov.sched?Math.min(100,Math.round(inNow/cov.sched*100)):0;
   var chips=chip(cov.absent,'bad','absent')+chip(cov.late,'warn','late')+chip(cov.left,'warn','clocked out early')+chip(cov.overdue,'warn','forgot to clock out')+
-      chip(cov.blocked,'warn','stuck')+chip(cov.notask,'warn','with no task')+chip(cov.onbreak,'info','on break');
+      chip(cov.blocked,'warn','stuck')+chip(cov.notask,'warn','with no task')+chip(cov.onbreak,'info','on break')+chip(cov.unsched,'info','in outside their shift');
   var strip='<div class="card pad stack">'+
     '<div class="between"><div class="eyebrow">Right now</div><span class="muted tnum" style="font-size:12px" data-live="asof">'+esc(fmtClock(S.now,vz))+' your time</span></div>'+
     '<div class="cover"><div class="cell"><div class="num">'+cov.sched+'</div><div class="lab">Scheduled now</div></div>'+
-      '<div class="cell"><div class="num" style="color:var(--ok-ink)">'+cov.clocked+'</div><div class="lab">Clocked in</div></div>'+
+      '<div class="cell"><div class="num" style="color:var(--ok-ink)">'+inNow+'</div><div class="lab">Clocked in</div></div>'+
       '<div class="cell"><div class="num" style="color:'+(cov.absent?'var(--bad-ink)':'var(--ink-3)')+'">'+cov.gap+'</div><div class="lab">Not clocked in</div></div></div>'+
-    (cov.sched?'<div class="covbar" role="img" aria-label="'+inNow+' of '+cov.sched+' scheduled people are in"><i style="width:'+Math.max(pct,3)+'%;background:var(--ok)"></i></div><div class="muted" style="font-size:12px;margin-top:-8px">'+inNow+' of '+cov.sched+' scheduled '+(cov.sched===1?'person is':'people are')+' in</div>':'<div class="muted" style="font-size:12px">Nobody is scheduled at the moment.</div>')+
+    (cov.sched?'<div class="covbar" role="img" aria-label="'+inNow+' of '+cov.sched+' scheduled people are in"><i style="width:'+pct+'%;background:var(--ok-ink)"></i></div><div class="muted" style="font-size:12px;margin-top:-8px">'+inNow+' of '+cov.sched+' scheduled '+(cov.sched===1?'person is':'people are')+' in</div>':'<div class="muted" style="font-size:12px">Nobody is scheduled at the moment.</div>')+
     (chips?'<div class="chips">'+chips+'</div>':'')+
   '</div>';
   var filter='<div class="between" style="margin:2px"><div class="sectitle" style="margin:0">Team ('+ppl.length+')</div>'+
@@ -1201,7 +1232,7 @@ function tasksHTML(){
     var quick=t.status==='blocked'?'<button type="button" class="btn sm" data-act="task-unstick" data-id="'+esc(t.id)+'">Sorted — send back</button>'
       :(t.status==='done'?'<button type="button" class="btn sm" data-act="task-reopen" data-id="'+esc(t.id)+'">Reopen</button>':'');
     return '<div class="lrow"><div class="pmeta"><div class="ttl">'+esc(t.title)+prioTag(t.priority)+'</div>'+
-      '<div class="psub">'+statusChip(t.status)+(url?'<a href="'+esc(url)+'" target="_blank" rel="noopener">link ↗</a>':'<span>no link</span>')+(t.status==='blocked'&&t.blockedReason?'<span>“'+esc(t.blockedReason)+'”</span>':'')+'</div></div>'+
+      '<div class="psub">'+statusChip(t.status)+(url?'<a href="'+esc(url)+'" target="_blank" rel="noopener">link ↗</a>':(t.url?'<span>'+esc(t.url)+'</span>':'<span>no link</span>'))+(t.status==='blocked'&&t.blockedReason?'<span>“'+esc(t.blockedReason)+'”</span>':'')+'</div></div>'+
       '<div class="pacts">'+quick+who+'<button type="button" class="btn ghost sm" data-act="edit-task" data-id="'+esc(t.id)+'" aria-label="Edit task: '+esc(t.title)+'">⋯</button></div></div>';
   }).join('');
   if(!rows) rows='<div class="empty"><div class="ic">🗂️</div><div>'+(f==='all'?'No open tasks. Add one above.':'Nothing here.')+'</div></div>';
@@ -1236,12 +1267,14 @@ function saveTask(id){
   var prev=taskById(id); if(!prev){ closeModal(); leadToast('That task no longer exists',{bad:true}); return; }
   var title=String($('#f_title').value||'').trim(); if(!title){ sheetError('Please say what needs doing.','#f_title'); return; }
   var rawUrl=String($('#f_url').value||'').trim(); var url=safeUrl(rawUrl);
-  if(rawUrl && !url){ sheetError(BAD_LINK,'#f_url'); return; }
+  var keepOld=!!rawUrl && !url && rawUrl===String(prev.url||'').trim(); // an older free-text link the lead did not touch
+  if(rawUrl && !url && !keepOld){ sheetError(BAD_LINK,'#f_url'); return; }
   var aEl=$('#f_assignee'), sEl=$('#f_status');
   var aNew=aEl.value||null, aOrig=aEl.getAttribute('data-orig')||null;
   var sNew=sEl.value||'todo', sOrig=sEl.getAttribute('data-orig')||'todo';
   var cur=prev.status||'todo';
   var o=stamp({ title:title, detail:String($('#f_detail').value||'').trim()||null, url:url||null, priority:$('#f_prio').value||'normal' });
+  if(keepOld) o.url=prev.url;
   if(aNew!==aOrig){ o.assigneeId=aNew;
     if(aNew){ o.assignedAt=nowISO(); o.assignedBy='lead'; if(sNew===sOrig && (cur==='blocked'||cur==='in_progress')){ o.status='todo'; o.blockedReason=null; } } }
   if(sNew!==sOrig && sNew!==cur){
@@ -1267,7 +1300,7 @@ function teamHTML(){
         (STANDALONE?'<button type="button" class="btn sm" data-act="copy-link" data-kind="me" data-id="'+esc(p.id)+'" title="Copy '+esc(firstName(p))+'’s personal link" aria-label="Copy personal link for '+esc(p.name)+'">🔗 Link</button>':'')+
         '<button type="button" class="btn ghost sm" data-act="edit-person" data-id="'+esc(p.id)+'" aria-label="Edit '+esc(p.name)+'">⋯</button>');
     return '<div class="lrow">'+avatarHTML(p)+'<div class="pmeta"><div class="ttl">'+esc(p.name)+(off?' <span class="tag">removed</span>':'')+'</div>'+
-      '<div class="psub">'+(hs?'<span class="pill ok"><span class="dot"></span>'+esc(hs)+'</span>':'<span>No shift times yet</span>')+'<span>'+esc(tzAbbr(p.timezone))+'</span>'+(hs?'<span>'+weekHours(p.id).toFixed(0)+' h/week</span>':'')+'</div></div>'+
+      '<div class="psub">'+(hs?'<span class="pill ok"><span class="dot"></span>'+esc(hs)+'</span>':'<span>No shift times yet</span>')+'<span>'+esc(tzAbbr(p.timezone))+'</span>'+(hs?'<span>'+fmtH(weekHours(p.id))+' h/week</span>':'')+'</div></div>'+
       '<div class="pacts">'+acts+'</div></div>';
   }).join('');
   if(!rows) rows='<div class="empty"><div>No one yet — add your first person above.</div></div>';
@@ -1297,9 +1330,9 @@ function setActive(id, on){
   var p=personById(id); if(!p) return;
   if(on && nameTaken(p.name,id)){ leadToast('There’s already an active “'+p.name+'” — rename one of them first',{bad:true}); return; }
   closeModal();
-  var sess=!on?openSessionFor(id):null;
-  if(sess) write('sessions/'+sess.id, stamp({checkOutAt:nowISO(), closedBy:'lead'}), true); // nobody stays clocked in after being removed
-  write('people/'+id, stamp({active:!!on}), true).then(function(ok){ if(ok) leadToast(on?(firstName(p)+' is back on the team'):(firstName(p)+' removed — their timesheet history is kept'), {undoLabel:on?'Undo':'Undo remove', undo:function(){ write('people/'+id, stamp({active:!on}), true); if(sess) write('sessions/'+sess.id, stamp({checkOutAt:null, closedBy:null}), true); }}); });
+  var sess=!on?openSessionFor(id):null; var c=sess?closePatch(sess,'lead'):null;
+  if(sess) write('sessions/'+sess.id, c.patch, true); // nobody stays clocked in after being removed
+  write('people/'+id, stamp({active:!!on}), true).then(function(ok){ if(ok) leadToast(on?(firstName(p)+' is back on the team'):(firstName(p)+' removed — their timesheet history is kept'), {undoLabel:on?'Undo':'Undo remove', undo:function(){ write('people/'+id, stamp({active:!on}), true); if(sess) write('sessions/'+sess.id, reopenPatch(c), true); }}); });
 }
 
 /* ----- weekly shift-times sheet: one-tap days, same times every day by default ----- */
@@ -1495,7 +1528,7 @@ function sessionLogHTML(){
 
 /* ----- settings ----- */
 function settingsSheet(){
-  var s=S.settings||{};
+  var s=S.settings||{}; S._pinShown=leadPin();
   openModal(sheetHead('Settings')+
     '<div class="stack"><label class="field">Team name<input id="s_org" value="'+esc(s.orgName||'')+'" placeholder="Annotator Shifts" maxlength="40" autocomplete="off"></label>'+
     '<label class="field">Lead PIN <span class="muted" style="font-weight:400">— leave empty for no PIN</span><input id="s_pin" inputmode="numeric" maxlength="12" value="'+esc(leadPin())+'" autocomplete="off"></label>'+
@@ -1505,16 +1538,21 @@ function settingsSheet(){
     '<hr class="hr">'+shareCardHTML()+
     '<button type="button" class="btn block sm" data-act="reopen-setup">Open the setup guide</button>'+
     '<hr class="hr"><div class="eyebrow" style="color:var(--bad-ink)">Danger zone</div>'+
-    '<button type="button" class="btn danger sm" data-act="erase-all">Delete everything — all people, shift times, tasks and timesheet history</button></div>');
+    '<button type="button" class="btn danger sm" data-act="erase-all">Delete everything — all people, shift times, tasks and timesheet history</button>'+
+    '<div class="muted" style="font-size:12px">The team name and lead PIN are kept.</div></div>');
 }
 function saveSettings(){
   var g=parseInt($('#s_grace').value,10); var fl=parseInt($('#s_flag').value,10);
-  var pin=String($('#s_pin').value||'').trim();
-  var o=stamp({ orgName:String($('#s_org').value||'').trim()||'Annotator Shifts', leadPin:pin, shiftGraceMinutes:(isNaN(g)||g<0)?15:g, openPunchFlagHours:(isNaN(fl)||fl<1)?12:fl });
+  var pin=String($('#s_pin').value||'').trim(); var pinChanged=(pin!==S._pinShown);
+  var o=stamp({ orgName:String($('#s_org').value||'').trim()||'Annotator Shifts', shiftGraceMinutes:(isNaN(g)||g<0)?15:g, openPunchFlagHours:(isNaN(fl)||fl<1)?12:fl });
+  if(pinChanged || !S.settings) o.leadPin=pin;
+  var oldMem=S._memLead;
+  if(pinChanged) S._memLead='pin:'+pin; // this device stays unlocked when the new PIN arrives; other devices must enter it
   closeModal();
-  // this device stays unlocked under the new PIN; every other device has to enter it
-  S._memLead='pin:'+pin; lsSet('as_lead2','pin:'+pin);
-  write('settings/config', o, !!S.settings).then(function(ok){ if(ok) leadToast('Settings saved'); });
+  write('settings/config', o, !!S.settings).then(function(ok){
+    if(ok){ if(pinChanged) lsSet('as_lead2','pin:'+pin); leadToast('Settings saved'+(pinChanged?(pin?' · new lead PIN is '+pin:' · lead PIN removed'):'')); }
+    else if(pinChanged){ S._memLead=oldMem; render(); }
+  });
 }
 /* a destructive button needs a second, deliberate tap — a double-click does not count */
 function confirmSoft(el, label){
@@ -1559,13 +1597,13 @@ function periodicRerender(){
 var _last={k:'',t:0};
 /* anything that saves is protected from an accidental double-tap. On the annotator screen the buttons
    change in place (Start -> Done, this task -> next task), so there ANY second tap within 0.7s is ignored. */
-var GUARDED={'clock-in':1,'clock-out':1,'break-start':1,'break-end':1,'resume-shift':1,'task-done':1,'task-start':1,'me-open':1,'task-unstick':1,'task-reopen':1,'qa-add':1,'pa-add':1,'give-add':1,'save-task':1,'save-person':1,'save-hours':1,'save-settings':1,'save-block':1,'do-assign':1,'preset-hours':1,'preset-all':1,'fix-clock':1,'check-pin':1,'reactivate':1,'flash-undo':1};
+var GUARDED={'clock-in':1,'clock-out':1,'break-start':1,'break-end':1,'resume-shift':1,'task-done':1,'task-start':1,'me-open':1,'task-unstick':1,'task-reopen':1,'qa-add':1,'pa-add':1,'give-add':1,'save-task':1,'save-person':1,'save-hours':1,'save-settings':1,'save-block':1,'do-assign':1,'preset-hours':1,'preset-all':1,'fix-clock':1,'check-pin':1,'reactivate':1,'flash-undo':1,'end-and-switch':1};
 function doAct(act, el){
   var id=el.getAttribute('data-id'), pid=el.getAttribute('data-pid'), sid=el.getAttribute('data-sid');
   if(GUARDED[act]){
     var now=Date.now();
     var k=(act==='clock-in'||act==='clock-out')?('clock|'+(pid||'')):(act+'|'+(id||'')+'|'+(pid||'')+'|'+(sid||''));
-    if(now-_last.t<700 && (S.mode!=='lead' || k===_last.k)) return;
+    if(now-_last.t<700 && (S.mode!=='lead' || k===_last.k)) return false;
     _last={k:k,t:now};
   }
   var task=id?taskById(id):null;
@@ -1577,7 +1615,12 @@ function doAct(act, el){
     case 'lock': S._memLead=null; lsDel('as_lead2'); S.leadOk=false; S.pinErr=false; S.mode='me'; S.tab=null; clearToasts(); syncUrl(); scrollTop(); render(); break;
     case 'check-pin': checkPin(); break;
     case 'theme': { var cur=document.documentElement.getAttribute('data-theme'); var sysDark=false; try{ sysDark=window.matchMedia&&window.matchMedia('(prefers-color-scheme:dark)').matches; }catch(e){} var next=cur?(cur==='dark'?'light':'dark'):(sysDark?'light':'dark'); S.theme=next; lsSet('as_theme',next); applyTheme(); break; }
-    case 'who': openModal(sheetHead('Signed in as '+esc((personById(S.meId)||{}).name||''), 'Not you? Switch to your own name.')+'<div class="stack"><button type="button" class="btn primary block" data-act="switch-person">Switch person</button><button type="button" class="btn block" data-act="close">Stay as I am</button></div>'); break;
+    case 'who': { var onNow=S.meId&&openSessionFor(S.meId);
+      openModal(sheetHead('Signed in as '+esc((personById(S.meId)||{}).name||''), 'Not you? Switch to your own name.')+'<div class="stack">'+
+        (onNow?'<div class="muted" style="font-size:13px">You’re still on shift. If you’re finished, end it first so your hours stay right.</div><button type="button" class="btn primary block" data-act="end-and-switch">End my shift and switch</button><button type="button" class="btn block" data-act="switch-person">Switch without ending</button>'
+          :'<button type="button" class="btn primary block" data-act="switch-person">Switch person</button>')+
+        '<button type="button" class="btn block" data-act="close">Stay as I am</button></div>'); break; }
+    case 'end-and-switch': { var who=S.meId; closeModal(); clockOut(who).then(function(){ S.meId=null; lsDel('as_me'); S.flash=null; S.pendingAlerts=[]; S._alertIds=[]; render(); }); break; }
     case 'switch-person': S.meId=null; lsDel('as_me'); S.flash=null; S.pendingAlerts=[]; S._alertIds=[]; closeModal(); break;
     case 'flash-undo': { var f=S.flash; S.flash=null; clearTimeout(flashTimer); render(); if(f&&f.undo){ try{ f.undo(); }catch(e){} } break; }
     case 'notif-on': { try{ var pr=Notification.requestPermission(function(){ render(); }); if(pr&&pr.then) pr.then(function(){ render(); }, function(){ render(); }); }catch(e){} lsSet('as_notif_hide','1'); render(); break; }
@@ -1644,11 +1687,12 @@ document.addEventListener('click', function(e){
   var el=e.target.closest&&e.target.closest('[data-act],[data-tab],[data-pick],[data-tf]'); if(!el) return;
   if(el.hasAttribute('data-tab')){ S.tab=el.getAttribute('data-tab'); S.qaErr=''; S.paErr=''; scrollTop(); render(); return; }
   if(el.hasAttribute('data-tf')){ S.taskFilter=el.getAttribute('data-tf'); render(); return; }
-  if(el.hasAttribute('data-pick')){ S.meId=el.getAttribute('data-pick'); lsSet('as_me',S.meId); S.flash=null; scrollTop(); render(); return; }
+  if(el.hasAttribute('data-pick')){ _last={k:'pick',t:Date.now()}; S.meId=el.getAttribute('data-pick'); lsSet('as_me',S.meId); S.flash=null; scrollTop(); render(); return; }
   var act=el.getAttribute('data-act'); if(!act) return;
   if(el.tagName==='INPUT'||el.tagName==='SELECT'||el.tagName==='TEXTAREA') return; // those are handled on change / Enter
-  if(!(el.tagName==='A' && el.getAttribute('href'))) e.preventDefault();
-  doAct(act, el);
+  var isLink=!!(el.tagName==='A' && el.getAttribute('href'));
+  if(!isLink) e.preventDefault();
+  if(doAct(act, el)===false && isLink) e.preventDefault(); // an ignored double-tap must not open a link either
 });
 /* middle-click / "open in new tab" on the task link also counts as starting the task */
 document.addEventListener('auxclick', function(e){ if(e.button!==1) return; var el=e.target.closest&&e.target.closest('a[data-act="me-open"]'); if(el) doAct('me-open', el); });
